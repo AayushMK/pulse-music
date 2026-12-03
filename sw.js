@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Music itself lives in IndexedDB, not here.
-const CACHE = 'pulse-v1';
+const CACHE = 'pulse-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'app.js', 'db.js', 'meta.js', 'icons.js',
   'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',

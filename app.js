@@ -1237,7 +1237,7 @@ function reg(ids, ctx) { const k = 'l' + ++listSeq; lists[k] = { ids, ctx }; ret
 const eqBars = '<span class="eqbars"><i></i><i></i><i></i></span>';
 function songRow(t, listId, i, o = {}) {
   const lead = o.num ? `<div class="num">${eqBars}<span>${t.track || i + 1}</span></div>` : `<div class="art-wrap">${artHtml(t.artKey, 'sm')}${eqBars}</div>`;
-  const sub = o.sub !== undefined ? o.sub : `${t.artist}${o.showAlbum && t.album !== 'Unknown Album' ? ` · ${t.album}` : ''}`;
+  const sub = typeof o.sub === 'function' ? o.sub(t) : o.sub !== undefined ? o.sub : `${t.artist}${o.showAlbum && t.album !== 'Unknown Album' ? ` · ${t.album}` : ''}`;
   return `<div class="row song" data-id="${t.id}">
     <button class="row-main" data-act="playFrom" data-list="${listId}" data-i="${i}">${lead}
       <div class="row-text"><div class="row-title ellipsis">${esc(t.title)}${t.liked ? `<span class="liked">${I.heartFill}</span>` : ''}</div>${sub ? `<div class="row-sub ellipsis">${esc(sub)}</div>` : ''}</div>
@@ -1291,9 +1291,10 @@ V.home = () => {
   const tiles = [
     tile(`<div class="art xs heart-art">${I.heartFill}</div>`, 'Liked Songs', goAttr({ v: 'liked' })),
     tile(`<div class="art xs shuffle-art">${I.shuffle}</div>`, 'Shuffle All', 'data-act="shuffleAll"'),
+    top.length && tile(`<div class="art xs top-art">${I.sparkle}</div>`, 'Most Played', goAttr({ v: 'mostPlayed' })),
     ...mx.slice(0, 2).map((m) => tile(mixArt(m, 'xs'), m.title, goAttr({ v: 'mix', id: m.id }))),
     ...pls.slice(0, 2).map((p) => tile(mosaicHtml(p.ids.map((id) => S.tracks.get(id)).filter(Boolean), 'xs'), p.name, goAttr({ v: 'playlist', id: p.id }))),
-  ].slice(0, 6);
+  ].filter(Boolean).slice(0, 6);
 
   let html = installBanner() + `<div class="tiles">${tiles.join('')}</div>`;
   if (recentAlbums.length) html += section('Recently Played', carousel(recentAlbums.map(albumCard)));
@@ -1317,6 +1318,7 @@ V.library = () => {
     ${navRow(I.music, 'Songs', { v: 'songs' }, S.tracks.size || '')}
     ${navRow(I.genre, 'Genres', { v: 'genres' }, L.genres.length || '')}
     ${navRow(I.heart, 'Liked Songs', { v: 'liked' }, liked || '')}
+    ${navRow(I.sparkle, 'Most Played', { v: 'mostPlayed' })}
     ${navRow(I.clock, 'Recently Added', { v: 'recent' })}
   </div>`;
   if (!S.tracks.size) html += empty('No music yet', 'Tap Import to add songs from the Files app.', importBtn);
@@ -1372,6 +1374,7 @@ V.playlists = () => {
     html: `<div class="list">
       <button class="row" data-act="newPlaylist"><div class="art sm add-art">${I.plus}</div><div class="row-text"><div class="row-title accent-text">New Playlist…</div></div></button>
       <button class="row" ${goAttr({ v: 'liked' })}><div class="art sm heart-art">${I.heartFill}</div><div class="row-text"><div class="row-title">Liked Songs</div><div class="row-sub">${plural(liked.length, 'song')}</div></div>${I.chevR}</button>
+      <button class="row" ${goAttr({ v: 'mostPlayed' })}><div class="art sm top-art">${I.sparkle}</div><div class="row-text"><div class="row-title">Most Played</div><div class="row-sub">Smart playlist · ${plural(mostPlayed().length, 'song')}</div></div>${I.chevR}</button>
       ${pls.map((p) => `<button class="row" ${goAttr({ v: 'playlist', id: p.id })}>${mosaicHtml(p.ids.map((id) => S.tracks.get(id)).filter(Boolean), 'sm')}<div class="row-text"><div class="row-title ellipsis">${esc(p.name)}</div><div class="row-sub">${plural(p.ids.length, 'song')}</div></div>${I.chevR}</button>`).join('')}
       ${mixes().map((m) => `<button class="row" ${goAttr({ v: 'mix', id: m.id })}>${mixArt(m, 'sm')}<div class="row-text"><div class="row-title ellipsis">${esc(m.title)}</div><div class="row-sub ellipsis">Auto mix · ${esc(m.sub)}</div></div>${I.chevR}</button>`).join('')}
     </div>`,
@@ -1446,6 +1449,19 @@ V.liked = (r) => {
   const tracks = [...S.tracks.values()].filter((t) => t.liked).sort((a, b) => cmp(a.title, b.title));
   return collectionView({ title: 'Liked Songs', art: `<div class="art xl heart-art">${I.heartFill}</div>`, meta: 'Songs you love', tracks, ctx: { label: 'Liked Songs', r }, opts: { showAlbum: true },
     emptyHtml: empty('No liked songs yet', 'Tap the heart on any song to save it here.') });
+};
+
+/* Smart playlist: always up to date with play counts */
+const mostPlayed = () => [...S.tracks.values()].filter((t) => t.playCount > 0)
+  .sort((a, b) => b.playCount - a.playCount || (b.lastPlayed || 0) - (a.lastPlayed || 0)).slice(0, 50);
+V.mostPlayed = (r) => {
+  const tracks = mostPlayed();
+  return collectionView({
+    title: 'Most Played', art: `<div class="art xl top-art">${I.sparkle}</div>`, meta: 'Smart playlist · Updates as you listen',
+    tracks, ctx: { label: 'Most Played', r },
+    opts: { sub: (t) => `${t.artist} · ${plural(t.playCount, 'play')}` },
+    emptyHtml: empty('Nothing here yet', 'Songs show up after you play them for at least 30 seconds.'),
+  });
 };
 
 V.recent = (r) => {
